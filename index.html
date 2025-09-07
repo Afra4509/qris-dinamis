@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QRIS Converter - Static to Dynamic | Afra Tech</title>
+    
+  <!-- Load library jsQR dulu -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <!-- (opsional) library untuk generate QR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        /* CSS Variables for Theming */
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #252525;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --error: #ef4444;
+            --success: #22c55e;
+            --border: #333333;
+            --shadow: rgba(0, 0, 0, 0.5);
+            --bloom: rgba(99, 102, 241, 0.1);
+        }
+        
+        [data-theme="light"] {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f9fafb;
+            --bg-tertiary: #f3f4f6;
+            --text-primary: #111827;
+            --text-secondary: #6b7280;
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --error: #dc2626;
+            --success: #16a34a;
+            --border: #e5e7eb;
+            --shadow: rgba(0, 0, 0, 0.1);
+            --bloom: rgba(99, 102, 241, 0.05);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+            transition: background 0.3s ease;
+        }
+        
+        /* Background Effects */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 20% 80%, var(--bloom) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, var(--bloom) 0%, transparent 50%),
+                        radial-gradient(circle at 40% 40%, var(--bloom) 0%, transparent 50%);
+            animation: drift 20s ease-in-out infinite;
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { transform: translate(-20px, 20px) rotate(240deg); }
+        }
+        
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* Header */
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            border-radius: 20px;
+            margin-bottom: 40px;
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(45deg, transparent, var(--bloom), transparent);
+            animation: shimmer 3s linear infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        h1 {
+            font-size: clamp(28px, 5vw, 42px);
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            position: relative;
+        }
+        
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 18px;
+            position: relative;
+        }
+        
+        /* Theme Toggle */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            padding: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 1000;
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+        
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px var(--shadow);
+        }
+        
+        .theme-toggle svg {
+            width: 24px;
+            height: 24px;
+            fill: var(--text-primary);
+            display: block;
+        }
+        
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px var(--shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px var(--shadow);
+        }
+        
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .card-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(180deg, var(--accent), var(--accent-hover));
+            border-radius: 2px;
+        }
+        
+        /* Upload Area */
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            background: var(--bg-tertiary);
+        }
+        
+        .upload-area:hover {
+            border-color: var(--accent);
+            background: var(--bg-secondary);
+        }
+        
+        .upload-area.dragging {
+            border-color: var(--accent);
+            background: var(--bloom);
+        }
+        
+        .upload-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 20px;
+            opacity: 0.6;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        /* Image Preview */
+        .preview-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+        
+        /* Payload Display */
+        .payload-display {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+            word-break: break-all;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: var(--text-secondary);
+            max-height: 200px;
+            overflow-y: auto;
+            position: relative;
+        }
+        
+        .payload-display::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .payload-display::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+            border-radius: 4px;
+        }
+        
+        .payload-display::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 4px;
+        }
+        
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        input[type="number"]:focus,
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--bloom);
+        }
+        
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--bg-secondary);
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+        
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .btn-group .btn {
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        /* QR Display */
+        .qr-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            display: inline-block;
+            position: relative;
+            box-shadow: 0 8px 24px var(--shadow);
+        }
+        
+        #qrcode {
+            position: relative;
+        }
+        
+        .watermark {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            font-size: 10px;
+            color: rgba(0, 0, 0, 0.3);
+            font-weight: 600;
+            pointer-events: none;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+        
+        /* Alert Messages */
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .alert-error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--error);
+            color: var(--error);
+        }
+        
+        .alert-success {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid var(--success);
+            color: var(--success);
+        }
+        
+        /* Footer */
+        footer {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 40px 20px;
+            text-align: center;
+            margin-top: 60px;
+        }
+        
+        .contact-links {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .contact-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 24px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        
+        .contact-link:hover {
+            background: var(--accent);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            header {
+                padding: 30px 15px;
+            }
+            
+            .main-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .btn-group {
+                flex-direction: column;
+            }
+            
+            .btn-group .btn {
+                width: 100%;
+            }
+            
+            .contact-links {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .contact-link {
+                width: 80%;
+                justify-content: center;
+            }
+        }
+        
+        /* Utility Classes */
+        .hidden {
+            display: none !important;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        .mt-20 {
+            margin-top: 20px;
+        }
+        
+        /* Toggle Switch for Raw Payload */
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 24px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        
+        .toggle-switch.active {
+            background: var(--accent);
+        }
+        
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+        
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+        
+        /* Copy Button for Payload */
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 6px 12px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .copy-btn:hover {
+            background: var(--accent-hover);
+        }
+    </style>
+</head>
+<body>
+    <!-- Theme Toggle -->
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle Theme">
+        <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="display: none;">
+            <path d="M12 17.5C9.5 17.5 7.5 15.5 7.5 13S9.5 8.5 12 8.5 16.5 10.5 16.5 13 14.5 17.5 12 17.5M12 7C8.7 7 6 9.7 6 13S8.7 19 12 19 18 16.3 18 13 15.3 7 12 7M12 2L14.4 6.4L19 5.7L16.2 9.8L18.6 14L14 12.7L10 15L11.3 10.4L7 8L11.6 5.6L12 2Z"/>
+        </svg>
+        <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z"/>
+        </svg>
+    </button>
+    
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>QRIS Converter</h1>
+            <p class="subtitle">Transform Static QRIS to Dynamic with Custom Amount</p>
+        </header>
+        
+        <!-- Main Content Grid -->
+        <div class="main-grid">
+            <!-- Upload Section -->
+            <div class="card">
+                <h2 class="card-title">1. Upload QRIS Image</h2>
+                
+                <div id="uploadArea" class="upload-area">
+                    <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <p>Click to upload or drag and drop</p>
+                    <p style="font-size: 14px; color: var(--text-secondary); margin-top: 8px;">PNG, JPG, WEBP (Max 10MB)</p>
+                </div>
+                <input type="file" id="fileInput" accept="image/png,image/jpeg,image/jpg,image/webp">
+                
+                <div id="previewContainer" class="preview-container hidden">
+                    <img id="previewImage" class="preview-image" alt="QR Preview">
+                </div>
+                
+                <div id="alertContainer"></div>
+            </div>
+            
+            <!-- Processing Section -->
+            <div class="card">
+                <h2 class="card-title">2. QR Payload & Amount</h2>
+                
+                <div class="form-group">
+                    <label>Detected QR Payload</label>
+                    <div class="toggle-container">
+                        <span style="color: var(--text-secondary);">Show raw payload</span>
+                        <div id="rawToggle" class="toggle-switch" onclick="toggleRawPayload()"></div>
+                    </div>
+                    <div id="payloadDisplay" class="payload-display hidden">
+                        <button class="copy-btn" onclick="copyPayload()">Copy</button>
+                        <span id="payloadText">No QR detected yet</span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="amountInput">Enter Amount (IDR)</label>
+                    <input type="number" id="amountInput" min="1" max="1000000000" placeholder="e.g. 50000" disabled>
+                    <small style="color: var(--text-secondary);">Min: 1 | Max: 1,000,000,000</small>
+                </div>
+                
+                <button id="generateBtn" class="btn" onclick="generateDynamicQR()" disabled>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <rect x="7" y="7" width="3" height="3"/>
+                        <rect x="14" y="7" width="3" height="3"/>
+                        <rect x="7" y="14" width="3" height="3"/>
+                        <rect x="14" y="14" width="3" height="3"/>
+                    </svg>
+                    Generate Dynamic QRIS
+                </button>
+            </div>
+            
+            <!-- Result Section -->
+            <div class="card">
+                <h2 class="card-title">3. Generated Dynamic QRIS</h2>
+                
+                <div id="resultContainer" class="hidden">
+                    <div class="text-center">
+                        <div class="qr-container">
+                            <div id="qrcode"></div>
+                            <div class="watermark">afra tech</div>
+                        </div>
+                    </div>
+                    
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="downloadPNG()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            PNG
+                        </button>
+                        <button class="btn btn-secondary" onclick="downloadSVG()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            SVG
+                        </button>
+                        <button class="btn btn-secondary" onclick="copyToClipboard()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                            </svg>
+                            Copy
+                        </button>
+                        <button class="btn btn-secondary" onclick="printQR()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 6 2 18 2 18 9"/>
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                <rect x="6" y="14" width="12" height="8"/>
+                            </svg>
+                            Print
+                        </button>
+                    </div>
+                    
+                    <div id="newPayloadDisplay" class="payload-display mt-20 hidden">
+                        <button class="copy-btn" onclick="copyNewPayload()">Copy</button>
+                        <span id="newPayloadText"></span>
+                    </div>
+                </div>
+                
+                <div id="resultPlaceholder" class="text-center" style="padding: 40px 20px; color: var(--text-secondary);">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity: 0.3; margin: 0 auto;">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <rect x="7" y="7" width="3" height="3"/>
+                        <rect x="14" y="7" width="3" height="3"/>
+                        <rect x="7" y="14" width="3" height="3"/>
+                        <rect x="14" y="14" width="3" height="3"/>
+                    </svg>
+                    <p style="margin-top: 20px;">Generated QR will appear here</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+<footer>
+            <h3 style="margin-bottom: 10px; color: var(--text-primary);">Contact Us</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 20px;">Need help or have questions? Reach out to us!</p>
+            <div class="contact-links">
+                <a href="https://wa.me/6285739114227" target="_blank" class="contact-link">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2zm.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 012.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.39-4.21-1.1l-.3-.17-3.12.82.83-3.04-.2-.32a8.188 8.188 0 01-1.26-4.38c.01-4.54 3.7-8.24 8.25-8.24zm4.53 5.76c-.08-.12-.29-.19-.61-.33-.32-.14-1.9-.94-2.19-1.04-.29-.11-.5-.16-.71.16-.2.32-.78.98-.96 1.18-.18.2-.37.22-.68.08-.32-.15-1.34-.49-2.55-1.57-.94-.84-1.58-1.88-1.76-2.2-.18-.32-.02-.49.14-.65.15-.15.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.71-1.71-.97-2.34-.26-.62-.52-.54-.71-.55-.18-.01-.39-.01-.59-.01-.2 0-.53.08-.8.4-.27.32-1.04 1.02-1.04 2.48 0 1.46 1.07 2.87 1.22 3.07.15.2 2.11 3.22 5.1 4.51.71.31 1.27.49 1.70.63.72.23 1.37.2 1.88.12.57-.09 1.9-.78 2.16-1.52.27-.74.27-1.37.19-1.50z"/>
+                    </svg>
+                    WhatsApp
+                </a>
+                <a href="mailto:contact@afratech.id" class="contact-link">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                        <polyline points="22 6 12 13 2 6"/>
+                    </svg>
+                    Email
+                </a>
+                <a href="https://afratech.id" target="_blank" class="contact-link">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="2" y1="12" x2="22" y2="12"/>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                    </svg>
+                    Website
+                </a>
+            </div>
+            <p style="margin-top: 30px; color: var(--text-secondary); font-size: 14px;">
+                &copy; 2024 Afra Tech. All rights reserved. | Built with ❤️ for Indonesian businesses
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Global variables
+        let currentQRData = '';
+        let newQRData = '';
+        let qrCode = null;
+        
+        // Theme management
+        function toggleTheme() {
+            const body = document.body;
+            const sunIcon = document.querySelector('.sun-icon');
+            const moonIcon = document.querySelector('.moon-icon');
+            
+            if (body.getAttribute('data-theme') === 'light') {
+                body.removeAttribute('data-theme');
+                sunIcon.style.display = 'none';
+                moonIcon.style.display = 'block';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                body.setAttribute('data-theme', 'light');
+                sunIcon.style.display = 'block';
+                moonIcon.style.display = 'none';
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // Initialize theme from localStorage
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const sunIcon = document.querySelector('.sun-icon');
+            const moonIcon = document.querySelector('.moon-icon');
+            
+            if (savedTheme === 'light') {
+                document.body.setAttribute('data-theme', 'light');
+                sunIcon.style.display = 'block';
+                moonIcon.style.display = 'none';
+            } else {
+                sunIcon.style.display = 'none';
+                moonIcon.style.display = 'block';
+            }
+        }
+
+        // File upload handling
+        function setupFileUpload() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            
+            uploadArea.addEventListener('click', () => fileInput.click());
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragging');
+            });
+            
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragging');
+            });
+            
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragging');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileSelect(files[0]);
+                }
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileSelect(e.target.files[0]);
+                }
+            });
+        }
+
+        // Handle file selection and QR detection
+        function handleFileSelect(file) {
+            // Validate file
+            if (!file.type.startsWith('image/')) {
+                showAlert('Please select a valid image file.', 'error');
+                return;
+            }
+            
+            if (file.size > 10 * 1024 * 1024) {
+                showAlert('File size must be less than 10MB.', 'error');
+                return;
+            }
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = document.getElementById('previewImage');
+                img.src = e.target.result;
+                document.getElementById('previewContainer').classList.remove('hidden');
+                
+                // Detect QR code
+                detectQRCode(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // QR Code detection
+        function detectQRCode(imageSrc) {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height);
+                
+                if (code) {
+                    currentQRData = code.data;
+                    document.getElementById('payloadText').textContent = currentQRData;
+                    document.getElementById('amountInput').disabled = false;
+                    document.getElementById('generateBtn').disabled = false;
+                    showAlert('QR Code detected successfully!', 'success');
+                } else {
+                    showAlert('No QR code detected in the image. Please try another image.', 'error');
+                    document.getElementById('amountInput').disabled = true;
+                    document.getElementById('generateBtn').disabled = true;
+                }
+            };
+            img.src = imageSrc;
+        }
+
+        // Show alert messages
+        function showAlert(message, type) {
+            const container = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    ${type === 'error' ? 
+                        '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>' :
+                        '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'
+                    }
+                </svg>
+                ${message}
+            `;
+            
+            container.appendChild(alert);
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+
+        // Toggle raw payload display
+        function toggleRawPayload() {
+            const toggle = document.getElementById('rawToggle');
+            const display = document.getElementById('payloadDisplay');
+            
+            toggle.classList.toggle('active');
+            display.classList.toggle('hidden');
+        }
+
+        // Copy payload to clipboard
+        function copyPayload() {
+            navigator.clipboard.writeText(currentQRData).then(() => {
+                showAlert('Payload copied to clipboard!', 'success');
+            });
+        }
+
+        // Copy new payload to clipboard
+        function copyNewPayload() {
+            navigator.clipboard.writeText(newQRData).then(() => {
+                showAlert('New payload copied to clipboard!', 'success');
+            });
+        }
+
+        // Generate dynamic QR code
+        function generateDynamicQR() {
+            const amount = document.getElementById('amountInput').value;
+            
+            if (!amount || amount < 1 || amount > 1000000000) {
+                showAlert('Please enter a valid amount between 1 and 1,000,000,000.', 'error');
+                return;
+            }
+            
+            if (!currentQRData) {
+                showAlert('No QR code detected. Please upload an image first.', 'error');
+                return;
+            }
+            
+            // Parse and modify QRIS data
+            try {
+                newQRData = modifyQRISAmount(currentQRData, parseInt(amount));
+                
+                // Clear previous QR code
+                document.getElementById('qrcode').innerHTML = '';
+                
+                // Generate new QR code
+                qrCode = new QRCode(document.getElementById('qrcode'), {
+                    text: newQRData,
+                    width: 256,
+                    height: 256,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+                
+                // Show result
+                document.getElementById('resultContainer').classList.remove('hidden');
+                document.getElementById('resultPlaceholder').classList.add('hidden');
+                document.getElementById('newPayloadText').textContent = newQRData;
+                
+                showAlert('Dynamic QRIS generated successfully!', 'success');
+            } catch (error) {
+                showAlert('Error generating dynamic QRIS: ' + error.message, 'error');
+            }
+        }
+
+        // Modify QRIS amount
+        function modifyQRISAmount(qrisData, amount) {
+            // QRIS format parsing and modification
+            let modifiedData = qrisData;
+            
+            // Convert amount to string with proper formatting
+            const amountStr = amount.toString();
+            const amountLength = amountStr.length.toString().padStart(2, '0');
+            
+            // Find and replace amount field (tag 54)
+            const amountPattern = /54\d{2}\d+/;
+            const newAmountField = `54${amountLength}${amountStr}`;
+            
+            if (amountPattern.test(modifiedData)) {
+                modifiedData = modifiedData.replace(amountPattern, newAmountField);
+            } else {
+                // If no amount field exists, add it before the checksum
+                const checksumPattern = /6304[0-9A-F]{4}$/;
+                if (checksumPattern.test(modifiedData)) {
+                    modifiedData = modifiedData.replace(checksumPattern, newAmountField + '$&');
+                } else {
+                    modifiedData += newAmountField;
+                }
+            }
+            
+            // Recalculate checksum (CRC16)
+            const dataWithoutChecksum = modifiedData.replace(/6304[0-9A-F]{4}$/, '') + '6304';
+            const checksum = calculateCRC16(dataWithoutChecksum).toString(16).toUpperCase().padStart(4, '0');
+            modifiedData = dataWithoutChecksum + checksum;
+            
+            return modifiedData;
+        }
+
+        // CRC16 calculation for QRIS checksum
+        function calculateCRC16(data) {
+            const polynomial = 0x1021;
+            let crc = 0xFFFF;
+            
+            for (let i = 0; i < data.length; i++) {
+                crc ^= (data.charCodeAt(i) << 8);
+                for (let j = 0; j < 8; j++) {
+                    if (crc & 0x8000) {
+                        crc = (crc << 1) ^ polynomial;
+                    } else {
+                        crc <<= 1;
+                    }
+                    crc &= 0xFFFF;
+                }
+            }
+            
+            return crc;
+        }
+
+        // Download functions
+        function downloadPNG() {
+            const canvas = document.querySelector('#qrcode canvas');
+            if (canvas) {
+                const link = document.createElement('a');
+                link.download = `qris-dynamic-${Date.now()}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+                showAlert('PNG downloaded successfully!', 'success');
+            }
+        }
+
+        function downloadSVG() {
+            const qrContainer = document.getElementById('qrcode');
+            const svg = qrContainer.querySelector('svg');
+            if (svg) {
+                const svgData = new XMLSerializer().serializeToString(svg);
+                const blob = new Blob([svgData], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.download = `qris-dynamic-${Date.now()}.svg`;
+                link.href = url;
+                link.click();
+                URL.revokeObjectURL(url);
+                showAlert('SVG downloaded successfully!', 'success');
+            }
+        }
+
+        function copyToClipboard() {
+            const canvas = document.querySelector('#qrcode canvas');
+            if (canvas) {
+                canvas.toBlob(blob => {
+                    const item = new ClipboardItem({ 'image/png': blob });
+                    navigator.clipboard.write([item]).then(() => {
+                        showAlert('QR code copied to clipboard!', 'success');
+                    });
+                });
+            }
+        }
+
+        function printQR() {
+            const qrContainer = document.getElementById('qrcode');
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                    <head>
+                        <title>QRIS Dynamic - Print</title>
+                        <style>
+                            body { 
+                                display: flex; 
+                                justify-content: center; 
+                                align-items: center; 
+                                min-height: 100vh; 
+                                margin: 0; 
+                                background: white;
+                            }
+                            .print-container { 
+                                text-align: center; 
+                                padding: 20px;
+                            }
+                            canvas, svg { 
+                                border: 1px solid #ccc; 
+                                margin: 20px 0;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="print-container">
+                            <h2>Dynamic QRIS</h2>
+                            ${qrContainer.innerHTML}
+                            <p>Generated by Afra Tech</p>
+                        </div>
+                    </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.print();
+        }
+
+        // Initialize application
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            setupFileUpload();
+            
+            // Show new payload toggle
+            const resultContainer = document.getElementById('resultContainer');
+            const observer = new MutationObserver((mutations) => {
+                mutations.forEach((mutation) => {
+                    if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+                        if (!resultContainer.classList.contains('hidden')) {
+                            document.getElementById('newPayloadDisplay').classList.remove('hidden');
+                        }
+                    }
+                });
+            });
+            observer.observe(resultContainer, { attributes: true });
+        });
+    </script>
+</body>
+</html>
